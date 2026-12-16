@@ -3,293 +3,301 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>RAC Recent Reservations</title>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.43.4/dist/umd/supabase.js"></script>
+    <title>Ryedale Anglers : Recent Beat Reservations</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Istok+Web&display=swap" rel="stylesheet">
     <style>
-        /* Global Styles */
-        body { font-family: sans-serif; background: #f4f7f6; padding: 5px; font-size: 11px; margin: 0; }
-        h2 { font-size: 1rem; margin: 5px 0; }
-        p { margin: 0 0 10px 0; color: #555; }
+        /* Page */
+        body { margin: 0; padding: 12px 16px 24px; background: #f4f7f6; color: #1d2721;
+               font-family: "Istok Web", Arial, sans-serif; }
+        .page { max-width: 1100px; margin: 0 auto; }
+        h1 { font-size: 1.3rem; margin: 4px 0 10px; color: #213b2b; }
+        .env-badge { display: inline-block; margin-left: 8px; padding: 1px 6px; border-radius: 3px; vertical-align: middle;
+                     font-size: 0.7rem; background: #fff3cd; color: #856404; border: 1px solid #ffc107; }
+        .hidden { display: none !important; }
+        .load-msg { margin: 8px; font-size: 0.85rem; color: #5d6b62; }
 
-        /* Container constrained to viewport to prevent ghost white space on mobile */
-        .main-container {
-            display: flex;
-            max-width: 100vw;
-            border: 1px solid #ccc;
-            border-radius: 4px;
-            background: white;
-            position: relative;
-            overflow: hidden; 
+        /* Grid, legend and popup: the same as the Members page of the RAC website
+           (RAC_WebSite/css/rac-theme.css), styled to match the iBookFishing calendar. */
+        .reservations-box { background: #fff; border: 1px solid #e3dccd; border-radius: .9rem; padding: .75rem;
+          overflow-x: auto; } /* safety net: scroll inside the box rather than spill out of it */
+        .ibf-grid { width: 100%; border-collapse: collapse; table-layout: fixed;
+          font-family: "Istok Web", sans-serif; font-size: 12px; line-height: 1.2; color: #000; }
+        .ibf-grid th, .ibf-grid td { border: 1px solid #f8f8f8; text-align: center; padding: 2px 0; height: 22px; }
+        .ibf-grid .ibf-corner { width: 12.6rem; background: #fff; border: 0; }
+        .ibf-grid .ibf-months th:not(.ibf-corner) { background: #3a3f42; color: #fff; font-size: 14px; font-weight: 400;
+          text-align: left; padding: 8px 2px; border: 0; height: auto; }
+        .ibf-grid .ibf-months th:not(.ibf-corner) + th:not(.ibf-corner) { border-left: 2px solid #fff; }
+        .ibf-grid .ibf-days th { background: #f6f6f6; font-weight: 400; padding: 2px 0; }
+        .ibf-grid .ibf-days .ibf-corner { background: #f6f6f6; }
+        .ibf-grid .ibf-dates th { border-bottom: 1px solid #eaeaea; }
+        .ibf-grid .ibf-beat { text-align: left; font-weight: 400; font-size: 13.5px; color: #3d83a8; padding: 0 4px; background: #fff;
+          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-bottom: 1px solid #f2f2f2; }
+        .ibf-grid td.ibf-free { background: #c2dfd0; border-color: #fff; }
+        .ibf-grid td.ibf-taken { background: #f0c2c2; border-color: #fff; font-size: 9.5px; white-space: nowrap; }
+        .ibf-grid td.ibf-taken .due { font-style: italic; color: #8a3b3b; }
+        .ibf-grid td.has-note { position: relative; padding: 0; }
+        .ibf-grid td.has-note button { all: unset; box-sizing: border-box; display: block; width: 100%; height: 100%;
+          padding: 2px 0; cursor: pointer; }
+        .ibf-grid td.has-note::after { content: ""; position: absolute; top: 0; right: 0;
+          border-style: solid; border-width: 0 7px 7px 0; border-color: transparent #3d83a8 transparent transparent; }
+        .ibf-grid td.has-note:hover, .ibf-grid td.has-note.is-open { background: #3d83a8; color: #fff; }
+        .ibf-grid td.has-note:hover .due, .ibf-grid td.has-note.is-open .due { color: #fff; }
+        .ibf-grid td.has-note button:focus-visible { outline: 2px solid #213b2b; outline-offset: -2px; }
+        .ibf-grid td.ibf-taken[data-beat] { cursor: default; }
+        .ibf-grid td.ibf-taken.is-open:not(.has-note) { outline: 2px solid #3a3f42; outline-offset: -2px; }
+        .cr-pop { position: fixed; z-index: 1080; max-width: 260px; padding: .45rem .6rem; border-radius: 4px;
+          background: #222; color: #fff; box-shadow: 0 4px 12px rgba(0,0,0,.35); pointer-events: none;
+          font-family: "Istok Web", sans-serif; font-size: 12px; line-height: 1.35; }
+        .cr-pop-head { color: #bcd7e6; }
+        .cr-pop-catch { font-weight: 700; }
+        .cr-pop-note { margin-top: .3rem; padding-top: .3rem; border-top: 1px solid #444; white-space: pre-line;
+          overflow-wrap: anywhere; }
+        .ibf-legend { display: flex; flex-wrap: wrap; gap: .35rem .5rem; align-items: center; margin-top: .6rem;
+          font-family: "Istok Web", sans-serif; font-size: 12px; }
+        .ibf-legend .item { white-space: nowrap; margin-right: .5rem; }
+        .ibf-legend .item > span { padding: 3px 5px; margin-right: .3rem; font-size: 9.5px; }
+        .ibf-legend .k-taken { background: #f0c2c2; }
+        .ibf-legend .k-free { background: #c2dfd0; }
+        .ibf-legend .k-note { position: relative; background: #f0c2c2; padding-right: 12px !important; }
+        .ibf-legend .k-note::after { content: ""; position: absolute; top: 0; right: 0;
+          border-style: solid; border-width: 0 7px 7px 0; border-color: transparent #3d83a8 transparent transparent; }
+        @media (max-width: 767.98px) {
+          .ibf-grid td.ibf-taken { font-size: 9px; white-space: normal; line-height: 1.05; }
+          .ibf-grid td.ibf-taken .t, .ibf-grid td.ibf-taken .g { display: block; }
         }
-
-        .names-column {
-            width: 108px;
-            flex-shrink: 0;
-            background: #ecf0f1;
-            border-right: 2px solid #bdc3c7;
-            z-index: 5;
+        @media (max-width: 575.98px) {
+          .ibf-grid .ibf-corner { width: 10rem; } /* as iBookFishing's name column at phone width */
+          .ibf-legend .item { white-space: normal; } /* the longest key item is wider than a phone */
         }
-
-        .scroll-wrapper {
-            flex-grow: 1;
-            overflow-x: auto;
-            overflow-y: visible;
-            -webkit-overflow-scrolling: touch; 
-        }
-
-        .dates-grid {
-            display: grid;
-            gap: 0;
-        }
-
-        .cell {
-            height: 20px;
-            line-height: 20px;
-            border: 0.5px solid #eee;
-            box-sizing: border-box;
-            display: flex;
-            align-items: center;
-            padding: 0 2px;
-        }
-
-        .header-cell {
-            background: #2980b9;
-            color: white;
-            font-weight: bold;
-            justify-content: center;
-            text-align: center;
-            font-size: 0.6rem;
-            /* Overrides .cell's single-line 20px height/line-height - date
-               headers wrap onto two lines (day / month) whenever the month
-               abbreviation is too wide for the 40px column (varies by month,
-               not just August - e.g. "01 Aug" wraps where "30 Jul" doesn't
-               at this font size), so the box needs room for two lines
-               instead of clipping the second one. */
-            height: 28px;
-            line-height: 1.15;
-            white-space: normal;
-        }
-
-        .beat-name-cell {
-            justify-content: flex-start;
-            padding-left: 4px;
-            font-weight: bold;
-            color: #2c3e50;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            background: #ecf0f1;
-            border-bottom: 0.5px solid #ddd;
-            font-size: 0.6rem;
-        }
-
-        /* Reserved Cell Styling */
-        .fished { 
-            background: #e74c3c; 
-            color: white; 
-            font-weight: bold; 
-            font-size: 0.5rem;
-            flex-direction: column;
-            align-items: flex-start; /* Strictly Left Aligned */
-            justify-content: center;
-            padding-left: 4px;
-            line-height: 1.1;
-            position: relative; 
-        }
-        
-        .stat-row {
-            display: block;
-            text-align: left;
-            width: 100%;
-        }
-
-        .rested { 
-            background: #2ecc71; 
-            color: white; 
-            opacity: 0.8; 
-            justify-content: center; 
-            font-size: 0.7rem; 
-        }
-        
-        /* Business-like Comment Icon */
-        .comment-icon, .legend-icon {
-            width: 7px;
-            height: 7px;
-            border: 1px solid rgba(255,255,255,0.9);
-            border-radius: 1px;
-            background: rgba(255,255,255,0.1);
-            position: relative;
-        }
-        .comment-icon { position: absolute; top: 2px; right: 2px; }
-        .legend-icon { display: inline-block; border-color: #777; vertical-align: middle; margin: 0 2px; }
-
-        .comment-icon::after, .legend-icon::after {
-            content: '';
-            position: absolute;
-            top: 3px;
-            left: 1px;
-            width: 4px;
-            height: 1px;
-            background: white;
-        }
-        .legend-icon::after { background: #777; }
-
-        /* Popup Rectangle Styling */
-        .fished .popup-text {
-            visibility: hidden;
-            width: 150px;
-            background-color: #222;
-            color: #fff;
-            border-radius: 4px;
-            padding: 8px;
-            position: absolute;
-            z-index: 1000;
-            bottom: 130%; /* Default: Above cell */
-            right: 0;      /* Default: Grow LEFT */
-            opacity: 0;
-            transition: opacity 0.2s;
-            font-weight: normal;
-            font-size: 0.7rem;
-            box-shadow: 0px 4px 12px rgba(0,0,0,0.4);
-            pointer-events: none; 
-            white-space: normal;
-        }
-
-        /* Edge Awareness Classes */
-        .fished.popup-right-grow .popup-text { right: auto; left: 0; } /* Grow RIGHT */
-        .fished.popup-bottom .popup-text { bottom: auto; top: 130%; } /* Grow DOWN */
-
-        .fished.has-comments:hover .popup-text, 
-        .fished.has-comments:active .popup-text {
-            visibility: visible;
-            opacity: 1;
+        @media (max-width: 420px) {
+          body { padding: 8px 8px 16px; }
+          .reservations-box { padding: .4rem; }
         }
     </style>
 </head>
 <body>
+<div class="page">
+    <h1>Ryedale Anglers : Recent Beat Reservations<span id="envBadge" class="env-badge hidden">LOCAL TEST DATABASE</span></h1>
 
-    <h2>Recent Beat Reservations</h2>
-    <p>Key: Red = Reserved. Green (•) = Rested.
-     Hover over (click on mobile) <span class="legend-icon"></span> icons to see member comments.</p>
-
-    <div class="main-container">
-        <div id="names-column" class="names-column"></div>
-        <div class="scroll-wrapper" id="scroll-container">
-            <div id="dates-grid" class="dates-grid"></div>
+    <div class="reservations-box">
+        <div id="recent-grid"><p class="load-msg">Loading recent reservations…</p></div>
+        <div class="ibf-legend" aria-hidden="true">
+            <span class="item"><span class="k-taken">T2 G5</span>Reserved: trout and grayling caught (hover or tap for details)</span>
+            <span class="item"><span class="k-taken"><i>due</i></span>Reserved, catch return not yet in</span>
+            <span class="item"><span class="k-note">T1 G0</span>Has a note</span>
+            <span class="item"><span class="k-free">&nbsp;&nbsp;&nbsp;&nbsp;</span>Not fished</span>
         </div>
     </div>
+</div>
 
 <script>
-    // Same local/production detection as index.html.
-    const hostname = window.location.hostname;
-    const isLocal =
-        hostname === 'localhost' ||
-        hostname === '127.0.0.1' ||
-        hostname.startsWith('192.168.') ||
-        hostname.startsWith('10.') ||
-        hostname.endsWith('.local');
+// Recent beat reservations, drawn to look like the iBookFishing calendar: same colours,
+// same beats-down-the-side / days-across layout. The same grid as the Members page of the
+// RAC website (RAC_WebSite/js/recent-reservations.js); keep the two in step.
+//
+// Data: anonymised Supabase functions (beat, date, trout, grayling, comment; no member
+// names). Reservations are loaded into Supabase daily at 13:00, up to and including that day.
+(function () {
+  // Same local/production detection as index.html.
+  const hostname = window.location.hostname;
+  const isLocal =
+    hostname === 'localhost' ||
+    hostname === '127.0.0.1' ||
+    hostname.startsWith('192.168.') ||
+    hostname.startsWith('10.') ||
+    hostname.endsWith('.local');
+  const SUPABASE_URL = isLocal
+    ? `http://${hostname === 'localhost' ? '127.0.0.1' : hostname}:54321`
+    : 'https://iwxpxphtqwjowzgzrflh.supabase.co';
+  const SUPABASE_KEY = isLocal
+    ? 'sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH'
+    : 'sb_publishable_KWnt1y9tOi7ZXCiTAMl9yQ_s3FmU3Bs'; // publishable (read-only) key
+  if (isLocal) document.getElementById('envBadge').classList.remove('hidden');
+  console.log(`Running in ${isLocal ? 'LOCAL' : 'PRODUCTION'} mode`);
 
-    const SUPABASE_URL = isLocal
-        ? `http://${hostname === 'localhost' ? '127.0.0.1' : hostname}:54321`
-        : 'https://iwxpxphtqwjowzgzrflh.supabase.co';
-    const SUPABASE_KEY = isLocal
-        ? 'sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH'
-        : 'sb_publishable_KWnt1y9tOi7ZXCiTAMl9yQ_s3FmU3Bs';
-    console.log(`Running in ${isLocal ? 'LOCAL' : 'PRODUCTION'} mode`);
-    const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  // Supabase beat name -> the label iBookFishing shows, so both grids read the same.
+  const LABELS = {
+    'Greencliffe': '01. Greencliff Beat',
+    'Abbey': '02. Abbey Beat',
+    'Hollins Wood': '03. Hollins Wood',
+    'Packhorse Bridge': '04. Pack Horse Bridge',
+    'Mill Weir': '05. Mill Weir',
+    'Duncombe Park': '06. Duncombe Park',
+    'Helmsley Field': '07. Helmsley Field',
+    'Fairyland': '08. Fairyland',
+    'Sewage Farm': '09. Sewage Farm Flat',
+    'The Cut': '10. The Cut',
+    'Upper Rye House': '11. Upper Rye House',
+    'Lower Rye House': '12. Lower Rye House',
+    'The Heronry': '13. The Heronry',
+    'Upper Harome': '14. Upper Harome',
+    'Middle Harome': '15. Middle Harome',
+    'Lower Harome': '16. Lower Harome',
+    'Fishing Hut & Railway Bridge': '17/18. Hut & Railway Br.',
+  };
 
-    async function initGrid() {
-        const namesElement = document.getElementById('names-column');
-        const datesElement = document.getElementById('dates-grid');
-        const scrollContainer = document.getElementById('scroll-container');
+  const root = document.getElementById('recent-grid');
 
-        const dates = [];
-        for (let i = 10; i >= 1; i--) {
-            const d = new Date();
-            d.setDate(d.getDate() - i);
-            dates.push(d.toISOString().split('T')[0]);
+  // Local calendar dates (not UTC), oldest first, ending yesterday. Data is loaded for 14 days;
+  // the grid shows 14 when its box is at least 600px wide, otherwise 7, and redraws on resize.
+  const MAX_DAYS = 14;
+  const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const allDates = [];
+  for (let i = MAX_DAYS; i >= 1; i--) {
+    const d = new Date();
+    d.setHours(12, 0, 0, 0);
+    d.setDate(d.getDate() - i);
+    allDates.push(d);
+  }
+  const daysToShow = () => (root.parentElement.clientWidth >= 600 ? 14 : 7);
+
+  // Comments are written by members, so they must never be treated as HTML.
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  async function rpc(name, query = '') {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}${query}`, {
+      method: 'POST',
+      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    if (!res.ok) throw new Error(`${name}: ${res.status}`);
+    return res.json();
+  }
+
+  function render(beats, rows, days) {
+    const dates = allDates.slice(-days);
+    const byKey = {};
+    rows.forEach(r => { byKey[`${r.beat}|${r.date}`] = r; });
+
+    // Month bar, with one dark cell per month the range touches (as iBookFishing does).
+    const months = [];
+    dates.forEach(d => {
+      const label = d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+      const last = months[months.length - 1];
+      if (last && last.label === label) last.span++; else months.push({ label, span: 1 });
+    });
+
+    let html = '<table class="ibf-grid"><thead>';
+    html += '<tr class="ibf-months"><th class="ibf-corner"></th>' +
+      months.map(m => `<th colspan="${m.span}">${m.label}</th>`).join('') + '</tr>';
+    html += '<tr class="ibf-days"><th class="ibf-corner"></th>' +
+      dates.map(d => `<th>${d.toLocaleDateString('en-GB', { weekday: 'narrow' })}</th>`).join('') + '</tr>';
+    html += '<tr class="ibf-days ibf-dates"><th class="ibf-corner"></th>' +
+      dates.map(d => `<th>${d.getDate()}</th>`).join('') + '</tr>';
+    html += '</thead><tbody>';
+
+    beats.forEach(b => {
+      const label = LABELS[b.beat] || b.beat;
+      html += `<tr><th scope="row" class="ibf-beat" title="${esc(b.beat)}">${esc(label)}</th>`;
+      dates.forEach(d => {
+        const r = byKey[`${b.beat}|${iso(d)}`];
+        const when = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+        if (!r) {
+          html += `<td class="ibf-free" title="${esc(label)}, ${when}: not fished"></td>`;
+          return;
         }
-
-        const [beatsRes, historyRes] = await Promise.all([
-            supabaseClient.rpc('get_private_beats_anon_data'),
-            supabaseClient.rpc('get_private_reserv_cr_hist_anon_data').gte('date', dates[0])
-        ]);
-
-        if (beatsRes.error || historyRes.error) {
-            const msg = [
-                beatsRes.error  ? `beats: ${beatsRes.error.message}`   : null,
-                historyRes.error ? `history: ${historyRes.error.message}` : null,
-            ].filter(Boolean).join(' | ');
-            console.error('Grid load failed:', msg);
-            namesElement.innerHTML = `<div style='padding:10px;color:red'>Error: ${msg}</div>`;
-            return;
+        const returned = r.brown_trout !== null || r.grayling !== null;
+        const comment = (r.comments || '').trim();
+        const text = returned
+          ? `<span class="t">T${r.brown_trout ?? 0}</span> <span class="g">G${r.grayling ?? 0}</span>`
+          : '<span class="due">due</span>';
+        const summary = returned
+          ? `Trout: ${r.brown_trout ?? 0} · Grayling: ${r.grayling ?? 0}`
+          : 'Catch return not yet in';
+        // Details for the hover popup live on the cell; the note is member-written, so escaped.
+        const data = `data-beat="${esc(label)}" data-when="${esc(when)}" data-summary="${esc(summary)}"`;
+        if (comment) {
+          html += `<td class="ibf-taken has-note" ${data} data-note="${esc(comment)}">` +
+            `<button type="button" aria-label="${esc(label)}, ${when}: ${esc(summary)}. Note: ${esc(comment)}">${text}</button></td>`;
+        } else {
+          html += `<td class="ibf-taken" ${data}>${text}</td>`;
         }
+      });
+      html += '</tr>';
+    });
+    html += '</tbody></table>';
+    root.innerHTML = html;
+    hidePop(); // the open popup may refer to a day no longer shown
+  }
 
-        const gridData = {};
-        historyRes.data.forEach(row => {
-            const hasMatch = row.brown_trout !== null || row.grayling !== null;
-            gridData[`${row.beat}|${row.date}`] = {
-                hasMatch,
-                bt: row.brown_trout,
-                gy: row.grayling,
-                comments: row.comments
-            };
-        });
+  // Popup for a reserved cell: beat and date, trout and grayling, then the angler's note.
+  // One floating element on the page, so the grid's scrolling box cannot clip it.
+  // Mouse: hover. Touch: tap (tap elsewhere to close). Keyboard: focus a cell with a note.
+  const pop = document.createElement('div');
+  pop.className = 'cr-pop';
+  pop.setAttribute('role', 'tooltip');
+  pop.hidden = true;
+  document.body.appendChild(pop);
+  let openCell = null;
 
-        namesElement.innerHTML = `<div class="cell header-cell">Beat</div>`;
-        datesElement.innerHTML = '';
-        datesElement.style.gridTemplateColumns = `repeat(${dates.length}, 40px)`;
+  function showPop(td) {
+    if (openCell === td) return;
+    hidePop();
+    const ds = td.dataset; // dataset values come back unescaped: escape again
+    pop.innerHTML = `<div class="cr-pop-head">${esc(ds.beat)}, ${esc(ds.when)}</div>` +
+      `<div class="cr-pop-catch">${esc(ds.summary)}</div>` +
+      (ds.note ? `<div class="cr-pop-note">${esc(ds.note)}</div>` : '');
+    pop.hidden = false;
+    const r = td.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight, gap = 6;
+    const left = Math.min(Math.max(r.left + r.width / 2 - w / 2, 8), document.documentElement.clientWidth - w - 8);
+    const top = r.top - h - gap >= 8 ? r.top - h - gap : r.bottom + gap; // above the cell, else below
+    pop.style.left = `${left}px`;
+    pop.style.top = `${top}px`;
+    td.classList.add('is-open');
+    openCell = td;
+  }
+  function hidePop() {
+    pop.hidden = true;
+    openCell?.classList.remove('is-open');
+    openCell = null;
+  }
 
-        dates.forEach(date => {
-            const displayDate = new Date(date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
-            datesElement.innerHTML += `<div class="cell header-cell">${displayDate}</div>`;
-        });
+  const cellOf = el => el?.closest?.('td[data-beat]');
+  // Hover only for a real mouse: touch browsers send compatibility mouse events around a tap
+  // that would close the popup straight after the tap opened it.
+  root.addEventListener('pointerover', e => {
+    if (e.pointerType !== 'mouse') return;
+    const td = cellOf(e.target); if (td) showPop(td);
+  });
+  root.addEventListener('pointerout', e => {
+    if (e.pointerType === 'mouse' && cellOf(e.relatedTarget) !== openCell) hidePop();
+  });
+  root.addEventListener('click', e => {
+    const td = cellOf(e.target);
+    if (td) showPop(td); else hidePop();
+  });
+  root.addEventListener('focusin', e => { const td = cellOf(e.target); if (td) showPop(td); });
+  root.addEventListener('focusout', hidePop);
+  document.addEventListener('click', e => { if (!root.contains(e.target)) hidePop(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') hidePop(); });
+  window.addEventListener('scroll', hidePop, { passive: true });
+  root.closest('.reservations-box')?.addEventListener('scroll', hidePop, { passive: true });
 
-        beatsRes.data.forEach((b, index) => {
-            namesElement.innerHTML += `<div class="cell beat-name-cell" title="${b.beat}">${b.beat}</div>`;
-            dates.forEach((date, dateIndex) => {
-                const data = gridData[`${b.beat}|${date}`];
-                if (data) {
-                    let classes = "cell fished";
-
-                    if (index < 4) classes += " popup-bottom";
-                    if (dateIndex < 3) classes += " popup-right-grow";
-
-                    let content = "";
-                    if (!data.hasMatch) {
-                        content = `<span class="stat-row" style="font-size: 0.42rem; margin-top: 1px;">CR Due</span>`;
-                    } else {
-                        content = `<span class="stat-row">T:${data.bt}</span><span class="stat-row">G:${data.gy}</span>`;
-                    }
-
-                    if (data.comments && data.comments.trim() !== "") {
-                        classes += " has-comments";
-                        content += `<span class="comment-icon"></span>`;
-                        content += `<div class="popup-text"><strong>Note:</strong><br>${escapeHtml(data.comments)}</div>`;
-                    }
-                    datesElement.innerHTML += `<div class="${classes}">${content}</div>`;
-                } else {
-                    datesElement.innerHTML += `<div class="cell rested">•</div>`;
-                }
-            });
-        });
-
-        if (scrollContainer) {
-            setTimeout(() => { scrollContainer.scrollLeft = scrollContainer.scrollWidth; }, 100);
-        }
-    }
-
-    // Comments are written by members, so they must never be treated as HTML.
-    function escapeHtml(value) {
-        return String(value ?? '')
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;')
-            .replace(/'/g, '&#39;');
-    }
-
-    initGrid();
+  Promise.all([
+    rpc('get_private_beats_anon_data'),
+    rpc('get_private_reserv_cr_hist_anon_data', `?date=gte.${iso(allDates[0])}&date=lte.${iso(allDates[MAX_DAYS - 1])}`),
+  ])
+    .then(([beats, rows]) => {
+      beats.sort((a, b) => a.river_order.localeCompare(b.river_order));
+      let shown = daysToShow();
+      render(beats, rows, shown);
+      let t;
+      window.addEventListener('resize', () => {
+        clearTimeout(t);
+        t = setTimeout(() => {
+          const want = daysToShow();
+          if (want !== shown) { shown = want; render(beats, rows, shown); }
+        }, 200);
+      });
+    })
+    .catch(err => {
+      console.error('Recent reservations:', err);
+      root.innerHTML = '<p class="load-msg">Recent reservations could not be loaded just now.</p>';
+    });
+})();
 </script>
 </body>
 </html>
